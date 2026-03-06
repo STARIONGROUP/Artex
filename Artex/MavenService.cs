@@ -9,29 +9,56 @@ using PackageRegistry.Storage;
 
 namespace PackageRegistry.Services;
 
+/// <summary>
+/// Provides Maven artifact storage and retrieval using IPackageStorage.
+/// </summary>
 public class MavenService : IMavenService
 {
     private readonly IPackageStorage _storage;
     private const string Prefix = "maven";
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="MavenService"/>.
+    /// </summary>
+    /// <param name="storage">The underlying package storage provider.</param>
     public MavenService(IPackageStorage storage) => _storage = storage;
 
-    // Maven path: com.example:my-lib → com/example/my-lib
+    /// <summary>
+    /// Converts a Maven group ID to a directory path segment (e.g., com.example → com/example).
+    /// </summary>
     private static string GroupPath(string groupId) => groupId.Replace('.', '/');
 
+    /// <summary>
+    /// Builds the storage path from Maven coordinates and stores the artifact stream.
+    /// </summary>
+    /// <param name="groupId">The Maven group ID.</param>
+    /// <param name="artifactId">The Maven artifact ID.</param>
+    /// <param name="version">The artifact version.</param>
+    /// <param name="filename">The artifact file name including extension.</param>
+    /// <param name="content">The stream containing the artifact content.</param>
     public async Task StoreArtifactAsync(string groupId, string artifactId, string version, string filename, Stream content)
     {
         var path = $"{Prefix}/{GroupPath(groupId)}/{artifactId}/{version}/{filename}";
         await _storage.StoreAsync(path, content);
     }
 
+    /// <summary>
+    /// Prefixes the path with "maven/" and delegates to storage.
+    /// </summary>
+    /// <param name="path">The relative path to the artifact within the Maven storage area.</param>
+    /// <returns>A readable stream for the artifact, or null if not found.</returns>
     public async Task<Stream?> DownloadArtifactAsync(string path)
     {
         var fullPath = $"{Prefix}/{path}";
         return await _storage.ReadAsync(fullPath);
     }
 
-    // Generate maven-metadata.xml dynamically from stored files
+    /// <summary>
+    /// Enumerates stored files to derive available versions and returns generated XML.
+    /// </summary>
+    /// <param name="groupId">The Maven group ID.</param>
+    /// <param name="artifactId">The Maven artifact ID.</param>
+    /// <returns>The XML content of the generated maven-metadata.xml.</returns>
     public Task<string> GetMavenMetadataAsync(string groupId, string artifactId)
     {
         var prefix = $"{Prefix}/{GroupPath(groupId)}/{artifactId}";
@@ -69,6 +96,10 @@ public class MavenService : IMavenService
         return Task.FromResult(xml.ToString());
     }
 
+    /// <summary>
+    /// Lists all jar/pom/war/aar files under the "maven" prefix and parses their metadata.
+    /// </summary>
+    /// <returns>A sequence of all stored Maven artifacts.</returns>
     public IEnumerable<MavenArtifact> GetAllArtifacts()
     {
         return _storage.List(Prefix)
@@ -78,6 +109,11 @@ public class MavenService : IMavenService
             .Cast<MavenArtifact>();
     }
 
+    /// <summary>
+    /// Filters GetAllArtifacts() by query string, or returns all if query is empty.
+    /// </summary>
+    /// <param name="query">The search string, or null to return all artifacts.</param>
+    /// <returns>A sequence of matching Maven artifacts.</returns>
     public IEnumerable<MavenArtifact> Search(string? query) =>
         string.IsNullOrWhiteSpace(query)
             ? GetAllArtifacts()
@@ -86,6 +122,9 @@ public class MavenService : IMavenService
                 a.ArtifactId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 a.Version.Contains(query, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Parses a <see cref="MavenArtifact"/> from its storage-relative path.
+    /// </summary>
     private MavenArtifact? ParseArtifactFromPath(string path)
     {
         try

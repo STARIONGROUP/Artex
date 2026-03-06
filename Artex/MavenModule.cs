@@ -10,14 +10,24 @@ using System.Threading.Tasks;
 
 namespace PackageRegistry.Modules;
 
+/// <summary>
+/// Carter module that implements the standard Maven repository HTTP protocol.
+/// </summary>
 public class MavenModule : ICarterModule
 {
+    /// <summary>
+    /// Maps GET and PUT routes under <c>/maven/{**path}</c>.
+    /// </summary>
+    /// <param name="app">The endpoint route builder.</param>
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet("maven/{**path}", Download);
         app.MapPut("maven/{**path}", Upload);
     }
 
+    /// <summary>
+    /// Serves maven-metadata.xml dynamically or streams the requested artifact file.
+    /// </summary>
     private async Task<IResult> Download(IMavenService maven, string path)
     {
         if (path.EndsWith("maven-metadata.xml"))
@@ -48,6 +58,9 @@ public class MavenModule : ICarterModule
         return Results.File(stream, contentType, Path.GetFileName(path));
     }
 
+    /// <summary>
+    /// Authenticates via Bearer token and stores an artifact from the request body.
+    /// </summary>
     private async Task<IResult> Upload(IMavenService maven, IConfiguration config, HttpContext ctx, string path)
     {
         var apiKey = config["Auth:MavenToken"];

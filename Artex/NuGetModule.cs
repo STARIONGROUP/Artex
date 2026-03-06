@@ -9,8 +9,15 @@ using System.Threading.Tasks;
 
 namespace PackageRegistry.Modules;
 
+/// <summary>
+/// Carter module that implements the NuGet V3 API protocol.
+/// </summary>
 public class NuGetModule : ICarterModule
 {
+    /// <summary>
+    /// Maps all V3 API routes under <c>/v3/</c>.
+    /// </summary>
+    /// <param name="app">The endpoint route builder.</param>
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet("v3/index.json", ServiceIndex);
@@ -23,6 +30,9 @@ public class NuGetModule : ICarterModule
         app.MapPost("v3/package", Upload).DisableAntiforgery();
     }
 
+    /// <summary>
+    /// Returns the NuGet V3 service index JSON describing available endpoints.
+    /// </summary>
     private IResult ServiceIndex(HttpRequest request)
     {
         var baseUrl = $"{request.Scheme}://{request.Host}";
@@ -40,6 +50,9 @@ public class NuGetModule : ICarterModule
         });
     }
 
+    /// <summary>
+    /// Handles <c>GET /v3/query</c> — searches packages with paging support.
+    /// </summary>
     private IResult Search(INuGetService nuget, string? q, int skip = 0, int take = 20)
     {
         var results = nuget.Search(q).Skip(skip).Take(take).ToList();
@@ -58,12 +71,18 @@ public class NuGetModule : ICarterModule
         });
     }
 
+    /// <summary>
+    /// Handles <c>GET /v3/autocomplete</c> — returns up to 20 matching package IDs.
+    /// </summary>
     private IResult Autocomplete(INuGetService nuget, string? q)
     {
         var ids = nuget.Search(q).Select(p => p.Id).Distinct().Take(20).ToList();
         return Results.Ok(new { totalHits = ids.Count, data = ids });
     }
 
+    /// <summary>
+    /// Handles <c>GET /v3/registration/{id}/index.json</c> — returns all versions for a package.
+    /// </summary>
     private IResult Registration(INuGetService nuget, HttpRequest request, string id)
     {
         var versions = nuget.GetVersions(id).ToList();
@@ -96,6 +115,9 @@ public class NuGetModule : ICarterModule
         });
     }
 
+    /// <summary>
+    /// Handles <c>GET /v3/package/{id}/{version}/{filename}</c> — streams the .nupkg file.
+    /// </summary>
     private async Task<IResult> Download(INuGetService nuget, string id, string version, string filename)
     {
         var stream = await nuget.DownloadPackageAsync(id, version);
@@ -103,6 +125,9 @@ public class NuGetModule : ICarterModule
         return Results.File(stream, "application/octet-stream", filename);
     }
 
+    /// <summary>
+    /// Handles <c>GET /v3/package/{id}/index.json</c> — returns the list of available versions.
+    /// </summary>
     private IResult Versions(INuGetService nuget, string id)
     {
         var versions = nuget.GetVersions(id).Select(p => p.Version).ToList();
@@ -110,6 +135,9 @@ public class NuGetModule : ICarterModule
         return Results.Ok(new { versions });
     }
 
+    /// <summary>
+    /// Handles PUT/POST to <c>/v3/package</c> — validates API key and stores the uploaded package.
+    /// </summary>
     private async Task<IResult> Upload(INuGetService nuget, IConfiguration config, HttpContext ctx)
     {
         var apiKey = config["Auth:NuGetApiKey"];

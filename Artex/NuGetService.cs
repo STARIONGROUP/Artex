@@ -10,13 +10,26 @@ using PackageRegistry.Storage;
 
 namespace PackageRegistry.Services;
 
+/// <summary>
+/// Provides NuGet package storage and retrieval using IPackageStorage.
+/// </summary>
 public class NuGetService : INuGetService
 {
     private readonly IPackageStorage _storage;
     private const string Prefix = "nuget";
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="NuGetService"/>.
+    /// </summary>
+    /// <param name="storage">The underlying package storage provider.</param>
     public NuGetService(IPackageStorage storage) => _storage = storage;
 
+    /// <summary>
+    /// Buffers the stream, parses the embedded .nuspec, and stores the package.
+    /// </summary>
+    /// <param name="nupkgStream">The stream containing the .nupkg file content.</param>
+    /// <param name="fileName">The original .nupkg file name.</param>
+    /// <returns>The parsed and stored <see cref="NuGetPackage"/>.</returns>
     public async Task<NuGetPackage> StorePackageAsync(Stream nupkgStream, string fileName)
     {
         // Buffer stream so we can read it twice
@@ -33,6 +46,12 @@ public class NuGetService : INuGetService
         return metadata with { FileName = fileName, Size = ms.Length };
     }
 
+    /// <summary>
+    /// Locates the .nupkg file for the given ID and version and returns its stream.
+    /// </summary>
+    /// <param name="id">The package identifier.</param>
+    /// <param name="version">The package version string.</param>
+    /// <returns>A readable stream for the .nupkg file, or null if not found.</returns>
     public async Task<Stream?> DownloadPackageAsync(string id, string version)
     {
         var files = _storage.List($"{Prefix}/{id.ToLower()}/{version.ToLower()}");
@@ -41,6 +60,10 @@ public class NuGetService : INuGetService
         return await _storage.ReadAsync(nupkg);
     }
 
+    /// <summary>
+    /// Lists all .nupkg files under the "nuget" prefix and parses their metadata.
+    /// </summary>
+    /// <returns>A sequence of all stored NuGet packages.</returns>
     public IEnumerable<NuGetPackage> GetAllPackages()
     {
         return _storage.List(Prefix)
@@ -50,14 +73,30 @@ public class NuGetService : INuGetService
             .Cast<NuGetPackage>();
     }
 
+    /// <summary>
+    /// Filters GetAllPackages() by package ID (case-insensitive).
+    /// </summary>
+    /// <param name="id">The package identifier to look up.</param>
+    /// <returns>A sequence of all stored versions for the given package ID.</returns>
     public IEnumerable<NuGetPackage> GetVersions(string id) =>
         GetAllPackages().Where(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Returns the package matching both ID and version, or null.
+    /// </summary>
+    /// <param name="id">The package identifier.</param>
+    /// <param name="version">The package version string.</param>
+    /// <returns>The matching <see cref="NuGetPackage"/>, or null if not found.</returns>
     public NuGetPackage? GetPackage(string id, string version) =>
         GetAllPackages().FirstOrDefault(p =>
             p.Id.Equals(id, StringComparison.OrdinalIgnoreCase) &&
             p.Version.Equals(version, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Filters by ID, description, or tags; returns all packages if query is empty.
+    /// </summary>
+    /// <param name="query">The search string, or null to return all packages.</param>
+    /// <returns>A sequence of matching NuGet packages.</returns>
     public IEnumerable<NuGetPackage> Search(string? query) =>
         string.IsNullOrWhiteSpace(query)
             ? GetAllPackages()
@@ -66,6 +105,9 @@ public class NuGetService : INuGetService
                 (p.Description?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (p.Tags?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
 
+    /// <summary>
+    /// Reads a stored .nupkg file from storage and parses its metadata.
+    /// </summary>
     private NuGetPackage? ReadPackageFromPath(string path)
     {
         try
@@ -82,6 +124,9 @@ public class NuGetService : INuGetService
         catch { return null; }
     }
 
+    /// <summary>
+    /// Parses the embedded .nuspec metadata from a .nupkg stream.
+    /// </summary>
     private static NuGetPackage ReadNuspec(Stream nupkgStream)
     {
         using var zip = new ZipArchive(nupkgStream, ZipArchiveMode.Read, leaveOpen: true);

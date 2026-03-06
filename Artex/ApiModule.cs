@@ -12,8 +12,15 @@ using System.Threading.Tasks;
 
 namespace PackageRegistry.Modules;
 
+/// <summary>
+/// Carter module that registers the general-purpose package registry API endpoints.
+/// </summary>
 public class ApiModule : ICarterModule
 {
+    /// <summary>
+    /// Maps GET/POST routes under <c>/api/</c> for search, stats, upload, and download.
+    /// </summary>
+    /// <param name="app">The endpoint route builder.</param>
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet("api/packages", GetAll);
@@ -24,6 +31,9 @@ public class ApiModule : ICarterModule
         app.MapGet("api/download/maven/{**path}", DownloadMaven);
     }
 
+    /// <summary>
+    /// Searches NuGet and Maven packages, optionally filtered by query string <c>q</c> and <c>type</c>.
+    /// </summary>
     private IResult GetAll(INuGetService nuget, IMavenService maven, string? q, string? type)
     {
         IEnumerable<PackageSearchResult> results = [];
@@ -36,6 +46,9 @@ public class ApiModule : ICarterModule
         return Results.Ok(results.OrderByDescending(r => r.Published));
     }
 
+    /// <summary>
+    /// Returns aggregate counts of stored packages and artifacts.
+    /// </summary>
     private IResult Stats(INuGetService nuget, IMavenService maven)
     {
         var nugets = nuget.GetAllPackages().ToList();
@@ -49,6 +62,9 @@ public class ApiModule : ICarterModule
         });
     }
 
+    /// <summary>
+    /// Accepts a multipart .nupkg upload and stores it via INuGetService.
+    /// </summary>
     private async Task<IResult> UploadNuGet(INuGetService nuget, IFormFile? file)
     {
         if (file is null || !file.FileName.EndsWith(".nupkg"))
@@ -58,6 +74,9 @@ public class ApiModule : ICarterModule
         return Results.Ok(new { package.Id, package.Version, message = "Package uploaded successfully" });
     }
 
+    /// <summary>
+    /// Accepts a multipart artifact upload with groupId/artifactId/version form fields.
+    /// </summary>
     private async Task<IResult> UploadMaven(
         IMavenService maven,
         IFormFile? file,
@@ -72,6 +91,9 @@ public class ApiModule : ICarterModule
         return Results.Ok(new { groupId, artifactId, version, message = "Artifact uploaded successfully" });
     }
 
+    /// <summary>
+    /// Streams a .nupkg file for the given ID and version.
+    /// </summary>
     private async Task<IResult> DownloadNuGet(INuGetService nuget, string id, string version)
     {
         var stream = await nuget.DownloadPackageAsync(id, version);
@@ -79,6 +101,9 @@ public class ApiModule : ICarterModule
         return Results.File(stream, "application/octet-stream", $"{id}.{version}.nupkg");
     }
 
+    /// <summary>
+    /// Streams a Maven artifact for the given path.
+    /// </summary>
     private async Task<IResult> DownloadMaven(IMavenService maven, string path)
     {
         var stream = await maven.DownloadArtifactAsync(path);
